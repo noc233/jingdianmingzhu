@@ -747,7 +747,17 @@ function ensureBook(b){
     const url=b.file.startsWith('http')?b.file:libBase+b.file;
     const r=await fetch(url,{cache:'no-store'});
     if(!r.ok)throw new Error('HTTP '+r.status);
-    const j=await r.json();
+    /* 支持 gzip 存储的大书：按魔数识别并解压，兼容普通 JSON */
+    const buf=await r.arrayBuffer();
+    const u8=new Uint8Array(buf);
+    let txt;
+    if(u8.length>2&&u8[0]===0x1F&&u8[1]===0x8B){
+      if(typeof DecompressionStream==='undefined')throw new Error('当前浏览器版本较旧，无法解压这本书，请更新浏览器');
+      txt=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    }else{
+      txt=new TextDecoder().decode(buf);
+    }
+    const j=JSON.parse(txt);
     if(!j.chapters||!j.chapters.length)throw new Error('数据为空');
     Object.assign(b,{chapters:j.chapters,loaded:true});
     idbPut(b.id+':'+b.rev,{chapters:j.chapters});
