@@ -379,6 +379,26 @@ html,body{font-family:var(--serif);color:var(--ink);background:var(--bg);font-si
 .back-fab{position:fixed;left:max(14px,calc(50% - 240px + 14px));top:14px;width:36px;height:36px;border-radius:50%;background:var(--glass);border:1px solid var(--border-dark);color:var(--ink-light);display:none;align-items:center;justify-content:center;font-family:var(--kai);font-size:22px;line-height:1;padding-bottom:2px;cursor:pointer;z-index:99;box-shadow:0 3px 12px rgba(60,50,30,.18);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .12s,background .12s}
 .back-fab.show{display:flex}
 .back-fab:active{transform:scale(.92);background:var(--glass-solid);color:var(--cinnabar);border-color:var(--cinnabar)}
+/* 随读随问：跟随阅读的悬浮提问按钮与面板 */
+.ai-fab{position:fixed;right:calc(50% - 240px + 16px);bottom:130px;width:40px;height:40px;border-radius:50%;background:var(--cinnabar);color:#fff;display:none;align-items:center;justify-content:center;font-family:var(--kai);font-size:14px;cursor:pointer;z-index:95;box-shadow:0 4px 14px rgba(158,61,50,.3)}
+@media(max-width:520px){.ai-fab{right:16px}}
+.ai-fab.show{display:flex}
+.ai-fab:active{transform:scale(.92)}
+.ai-mask{position:fixed;inset:0;z-index:200;display:none;background:rgba(30,20,10,.35)}
+.ai-mask.show{display:block}
+.ai-sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);width:100%;max-width:480px;height:72vh;background:var(--paper);border-radius:18px 18px 0 0;border:1px solid var(--border);border-bottom:none;z-index:201;display:flex;flex-direction:column;transition:transform .28s ease;box-shadow:0 -8px 30px rgba(30,20,10,.25)}
+.ai-sheet.show{transform:translate(-50%,0)}
+.ai-sheet-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);gap:10px}
+.ai-sheet-title{font-family:var(--kai);font-weight:bold;font-size:15px;color:var(--cinnabar)}
+.ai-sheet-sub{font-size:11px;color:var(--ink-light);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:300px}
+.ai-sheet-close{width:28px;height:28px;border-radius:50%;background:var(--paper-dark);color:var(--ink-light);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;font-size:13px}
+.ai-fab-area{flex:1;overflow-y:auto;padding:14px 16px 6px;-webkit-overflow-scrolling:touch}
+.ai-fab-area .chat-msg{margin-bottom:12px}
+.ai-ctx-chips{display:flex;gap:8px;padding:8px 16px;overflow-x:auto;flex:none}
+.ai-ctx-chip{flex:none;padding:5px 12px;border:1px solid var(--border-dark);border-radius:16px;font-size:12px;color:var(--ink-light);background:var(--paper-light);cursor:pointer}
+.ai-sheet-input{display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--border);flex:none;align-items:center}
+.ai-sheet-input input{flex:1;border:1px solid var(--border-dark);border-radius:20px;padding:9px 14px;font-size:14px;background:var(--paper-light);color:var(--ink);outline:none;font-family:var(--serif);min-width:0}
+.ai-sheet-input button{width:40px;height:40px;border-radius:50%;background:var(--cinnabar);color:#fff;border:none;font-size:16px;cursor:pointer;flex:none}
 .toast{position:fixed;top:46%;left:50%;transform:translate(-50%,-50%);background:rgba(43,42,39,.9);color:#fff;padding:10px 20px;border-radius:6px;font-size:13px;z-index:300;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 .footer-note{text-align:center;font-size:10px;color:var(--ink-lighter);padding:26px 0}
@@ -543,6 +563,20 @@ html,body{font-family:var(--serif);color:var(--ink);background:var(--bg);font-si
     <div class="tabbar-item" data-p="profile" onclick="go('profile')"><span class="ic">我</span><span class="lb">我的</span></div>
   </nav>
   <div class="music-fab" id="musicFab" onclick="toggleMusic()" title="背景音乐">♫</div>
+  <div class="ai-fab" id="aiFab" onclick="openAiSheet()" title="随读随问">问</div>
+  <div class="ai-mask" id="aiMask" onclick="closeAiSheet()"></div>
+  <div class="ai-sheet" id="aiSheet">
+    <div class="ai-sheet-head">
+      <div><div class="ai-sheet-title">✦ 随读随问</div><div class="ai-sheet-sub" id="aiSheetSub"></div></div>
+      <div class="ai-sheet-close" onclick="closeAiSheet()">✕</div>
+    </div>
+    <div class="ai-fab-area" id="aiFabChat"></div>
+    <div class="ai-ctx-chips" id="aiFabChips"></div>
+    <div class="ai-sheet-input">
+      <input id="aiFabInput" placeholder="问点什么，比如「这段怎么理解」…"/>
+      <button onclick="sendAiFab()">➤</button>
+    </div>
+  </div>
   <div class="back-fab" id="backFab" onclick="back()" title="返回上一页">‹</div>
   <div class="toast" id="toast"></div>
 
@@ -778,6 +812,8 @@ function go(p,opt){
   document.querySelectorAll('.tabbar-item').forEach(x=>x.classList.toggle('active',x.dataset.p===p));
   document.querySelector('.tabbar').style.display=['book','chapter','import'].includes(p)?'none':'flex';
   $('musicFab').style.display=['book','chapter'].includes(p)?'none':'flex';
+  updateAiFab();
+  if(p!=='chapter')closeAiSheet();
   if(p==='library')renderLibrary();
   if(p==='review')renderReview();
   if(p==='profile')renderProfile();
@@ -1282,6 +1318,7 @@ function syncPageBar(){
   });
 }
 function turnPage(dir){
+  if(speaking)pauseRead();/* 用户主动翻页时暂停跟读，避免页面被高亮拽回 */
   const c=rc();
   if(c.flip==='scroll')return;
   if(c.flip==='vpage'){
@@ -1308,10 +1345,12 @@ function readerTouchStart(e){
   _tx=t.clientX;_ty=t.clientY;_tt=Date.now();
 }
 function readerTouchEnd(e){
-  const c=rc();if(c.flip==='scroll')return;
+  const c=rc();
   const t=e.changedTouches&&e.changedTouches[0];if(!t)return;
   if(Date.now()-_tt>900)return;
   const dx=t.clientX-_tx,dy=t.clientY-_ty;
+  const moved=Math.abs(dy)>55||Math.abs(dx)>45;
+  if(c.flip==='scroll'){if(moved&&speaking)pauseRead();return;}
   if(c.flip==='vpage'){
     if(Math.abs(dy)>55&&Math.abs(dy)>Math.abs(dx)*1.2)turnPage(dy<0?1:-1);
     return;
@@ -1406,9 +1445,10 @@ function syncReadCtl(){
     t.textContent='朗读控制';s.textContent='打开章节后可在此暂停或继续';if(b2)b2.textContent='暂停';if(ic2)ic2.textContent='▶';
   }
 }
+let ttsNoVoice=false;/* 设备缺中文语音时记住，本次会话直接走高亮导读 */
 function startRead(idx){
   const lines=currentChapter.original;
-  if(!('speechSynthesis' in window)){toast('当前浏览器不支持语音朗读');fallbackHighlight(idx);return;}
+  if(!('speechSynthesis' in window)||ttsNoVoice){toast('此设备不支持语音朗读，已用高亮导读代替');fallbackHighlight(idx);return;}
   speechSynthesis.cancel();
   speaking=true;speakIdx=idx;readStarted=true;
   if($('playBtn')){$('playBtn').textContent='⏸';$('playBtn').classList.add('playing');}
@@ -1422,16 +1462,35 @@ function startRead(idx){
     u.lang='zh-CN';u.rate=state.settings.rate;u.pitch=1;
     const v=speechSynthesis.getVoices().find(v=>/zh|CN/i.test(v.lang));
     if(v)u.voice=v;
+    let started=false;
+    u.onstart=()=>{started=true;};
     u.onend=()=>{if(!speaking)return;speakIdx++;setTimeout(nextLine,160);};
-    u.onerror=()=>{stopRead();};
+    u.onerror=()=>{if(!speaking)return;ttsFail();};
     speechSynthesis.speak(u);
+    /* 部分手机浏览器/微信内置浏览器缺中文语音包，speak 静默失败；
+       也可能被自动播放策略拦截。2.5 秒内既没开始发声也没进入队列，就降级并明确告知 */
+    setTimeout(()=>{
+      if(speaking&&!started&&!speechSynthesis.speaking&&!speechSynthesis.pending)ttsFail();
+    },2500);
+  }
+  function ttsFail(){
+    if(!speaking)return;
+    stopRead();
+    ttsNoVoice=true;
+    toast('当前设备发不出语音，已切换为高亮导读');
+    fallbackHighlight(speakIdx);
   }
 }
 function fallbackHighlight(idx){
   speaking=true;readStarted=true;if($('playBtn')){$('playBtn').textContent='⏸';$('playBtn').classList.add('playing');}
+  syncReadCtl();
   let i=idx;
   (function step(){if(!speaking){return;}if(i>=currentChapter.original.length){finishRead();return;}
-    highlight(i);i++;speakIdx=i;speakTimer=setTimeout(step,2200);})();
+    highlight(i);i++;speakIdx=i;
+    /* 按字数估算停留：约每秒 3.2 字，最短 2.6 秒、最长 15 秒，长段落不再被匆匆翻过 */
+    const n=(currentChapter.original[i-1]||'').length;
+    const wait=Math.min(15000,Math.max(2600,Math.round(n*1000/3.2)));
+    speakTimer=setTimeout(step,wait);})();
 }
 function highlight(i){
   document.querySelectorAll('.original-line').forEach(el=>el.classList.remove('active'));
@@ -1467,7 +1526,10 @@ function toggleMusic(){
   $('musicToggle').classList.toggle('on',musicOn);
   $('musicFab').classList.toggle('playing',musicOn);
   if(musicOn){
-    if(!musicAudio){musicAudio=new Audio('assets/gufeng.mp3');musicAudio.loop=true;musicAudio.volume=.3;}
+    if(!musicAudio){
+      musicAudio=new Audio('assets/gufeng.mp3');musicAudio.loop=true;musicAudio.volume=.3;
+      musicAudio.addEventListener('error',()=>toast('音乐文件缺失：请把 gufeng.mp3 上传到 assets/ 目录'));
+    }
     musicAudio.play().catch(()=>toast('点击页面任意处后再试'));
     toast('古风背景音乐已开启');
   }else{if(musicAudio)musicAudio.pause();toast('背景音乐已暂停');}
@@ -1725,6 +1787,93 @@ async function sendChat(){
     aiBusy=false;aiAbort=null;
     if(send){send.textContent='➤';send.classList.remove('busy');}
   }
+}
+
+/* ============ 随读随问（章节内悬浮提问，不打断阅读位置） ============ */
+let aiFabReady=false;
+function updateAiFab(){
+  const fab=$('aiFab');if(!fab)return;
+  fab.classList.toggle('show',currentPage==='chapter');
+}
+function currentParaIdx(){
+  const lines=document.querySelectorAll('.original-line');
+  if(!lines.length)return 0;
+  const y=window.innerHeight*0.4;
+  let best=0,bestD=1e9;
+  lines.forEach(el=>{
+    const r=el.getBoundingClientRect();
+    const d=Math.abs(r.top+r.height/2-y);
+    if(d<bestD){bestD=d;best=+el.id.slice(5);}
+  });
+  return best;
+}
+function aiFabCtx(){
+  if(!currentChapter)return '';
+  const org=currentChapter.original||[];
+  const i=Math.min(currentParaIdx(),org.length-1);
+  const from=Math.max(0,i-1),to=Math.min(org.length-1,i+1);
+  let ctx='';
+  for(let k=from;k<=to;k++)ctx+='【段'+(k+1)+'】'+org[k].slice(0,180)+(k<to?'\n':'');
+  return '读者正在阅读《'+(currentBook?currentBook.title:'')+'》'+(currentChapter?currentChapter.title:'')+'，当前读到第 '+(i+1)+'/'+org.length+' 段，附近原文：\n'+ctx;
+}
+function openAiSheet(){
+  if(!currentChapter){toast('先打开一章再提问');return;}
+  if(!aiFabReady){
+    fabMsg('ai','你好！我就在阅读页陪着你——读到哪里不懂直接问，问完关掉面板，阅读位置不变。');
+    $('aiFabChips').innerHTML=['这段怎么理解？','这一回讲什么？','本回有哪些考点？'].map(t=>'<div class="ai-ctx-chip" onclick="fabChip(this)">'+t+'</div>').join('');
+    aiFabReady=true;
+  }
+  const sub=$('aiSheetSub');
+  if(sub)sub.textContent=(currentBook?currentBook.title+' · ':'')+(currentChapter?currentChapter.title:'')+'（自动带上当前段落上下文）';
+  $('aiMask').classList.add('show');$('aiSheet').classList.add('show');
+  setTimeout(()=>{try{$('aiFabInput').focus();}catch(e){}},320);
+}
+function closeAiSheet(){
+  const m=$('aiMask'),s=$('aiSheet');
+  if(!m||!s)return;
+  m.classList.remove('show');s.classList.remove('show');
+  try{$('aiFabInput').blur();}catch(e){}
+}
+function fabChip(el){$('aiFabInput').value=el.textContent;sendAiFab();}
+function fabMsg(role,text,typing){
+  const d=document.createElement('div');d.className='chat-msg '+role;
+  d.innerHTML='<div class="chat-avatar">'+(role==='ai'?'师':'我')+'</div><div class="chat-bubble"></div>';
+  const b=d.querySelector('.chat-bubble');
+  if(typing)b.innerHTML='<span class="typing"><i></i><i></i><i></i></span>';
+  else if(text)b.innerHTML=mdLite(text);
+  const area=$('aiFabChat');area.appendChild(d);area.scrollTop=1e9;
+  return {
+    el:d,bubble:b,
+    set(t){b.innerHTML=mdLite(t);area.scrollTop=1e9;},
+    stream(on){b.classList.toggle('streaming',!!on);},
+    error(t){b.classList.add('err');b.innerHTML=mdLite(t);area.scrollTop=1e9;}
+  };
+}
+let _fabBusy=false;
+async function sendAiFab(){
+  const inp=$('aiFabInput');
+  if(_fabBusy)return;
+  const q=inp.value.trim();if(!q)return;
+  inp.value='';
+  fabMsg('user',q);
+  if(!aiConfigured()){
+    setTimeout(()=>{fabMsg('ai',aiAnswer(q)+'\n\n（内置知识库回答 · 点 AI导读页右上角 ⚙ 接入大模型后回答更深入）');},350);
+    return;
+  }
+  _fabBusy=true;
+  const msg=fabMsg('ai','',true);
+  let full='';
+  try{
+    const sys='你是"墨韵书香"的 AI 导读师，读者在阅读页里随时向你提问，不想让读者离开当前阅读位置。'+aiFabCtx()+'要求：紧扣读者正在读的段落来答，准确通俗，200字以内，引用原文用「」。';
+    const msgs=[{role:'system',content:sys}].concat(chatHistory.slice(-4)).concat([{role:'user',content:q}]);
+    await callAI(msgs,function(d){full+=d;msg.stream(true);msg.set(full);},null,{});
+    msg.stream(false);msg.set(full);
+    pushHistory('user',q);pushHistory('assistant',full);
+  }catch(e){
+    msg.stream(false);
+    if(e&&e.name==='AbortError'){msg.set((full||'')+'\n\n（已停止）');}
+    else{msg.error('⚠ '+((e&&e.message)?e.message:e));}
+  }finally{_fabBusy=false;}
 }
 
 /* ============ 抗遗忘复习 ============ */
@@ -2215,6 +2364,11 @@ window.addEventListener('resize',()=>{
   else if(currentPage==='chapter')syncPageBar();
 });
 window.addEventListener('scroll',()=>{if(currentPage==='chapter'&&rc().flip==='vpage')syncPageBar();},{passive:true});
+/* 滚屏模式下鼠标滚轮手动滚动时暂停朗读跟读 */
+document.addEventListener('wheel',function(e){if(speaking&&currentPage==='chapter'&&rc().flip==='scroll')pauseRead();},{passive:true});
+/* 预热语音列表：部分浏览器 voices 异步加载，不预热第一次朗读拿不到中文声音 */
+if('speechSynthesis' in window){try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=function(){speechSynthesis.getVoices();};}catch(e){}}
+$('aiFabInput').addEventListener('keydown',function(e){if(e.key==='Enter')sendAiFab();});
 updateBackBtn();
 /* 桌面端 Esc 相当于点一次返回键 */
 document.addEventListener('keydown',e=>{
